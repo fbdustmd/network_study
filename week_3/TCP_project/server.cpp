@@ -19,7 +19,8 @@ int main()
     // --------------------------------------------------
 
     asio::ip::address server_ip = asio::ip::make_address("127.0.0.1", ec);
-    // ip 주소를 네트워크 통신에 사용할수 있는 2진수로 반환해줌 
+    // 문자열 형태의 IP 주소를 파싱하여
+    // Boost.Asio의 address 객체로 변환한다.
 
     if (ec)
     {
@@ -35,9 +36,10 @@ int main()
     // --------------------------------------------------
 
     tcp::acceptor acceptor(context);
-    // acceptor 은 소켓이 연결이 되기 전 대기하는 공간같은 개념임 
     // tcp 연결 요청을 기다리고 수락하는 리스닝 소켓을 관리하는 객체임 
-    // 여기서 backlog 은 여기서 관리할 소켓의 개수 즉 대기열임 
+    // TCP 연결 요청을 수락하는 리스닝 소켓을 관리하는 객체
+    // 연결 대기열은 운영체제가 관리한다.
+    // backlog는 listen 호출 시 지정하는 대기열 관련 설정값이다.
 
     acceptor.open(tcp::v4(), ec);
     // 여기서 리스닝 소켓을 오픈하면서 () 안에 첫번째 칸에는 사용할 프로토콜을 지정해줌 
@@ -150,6 +152,12 @@ int main()
     std::cout << "[INFO] 클라이언트 Port : "
               << remote_endpoint.port() << '\n';
 
+    std::cout << "[INFO] 서버 IP : "
+              << connection.local_endpoint().address() << '\n';
+
+    std::cout << "[INFO] 서버 Port : "
+              << connection.local_endpoint().port() << '\n';
+
     // --------------------------------------------------
     // 7. 데이터 수신 및 클라이언트 송신 종료 감지
     // --------------------------------------------------
@@ -157,6 +165,14 @@ int main()
     char receive_buffer[16]{};
 
     boost::system::error_code read_ec;
+
+    std::size_t total_received = 0;
+
+    std::size_t receive_count = 0;
+
+    std::string success = "Success";
+
+    auto buf = asio::buffer(success);
 
     while (true)
     {
@@ -168,15 +184,26 @@ int main()
         // 정상적인 데이터 수신
         if (!read_ec)
         {
+            
             std::cout << "[INFO] 받은 바이트 수 : "
                       << bytes_received << '\n';
+
+            std::cout << "[INFO] 수신한 데이터 : ";
+
+            std::cout.write(receive_buffer, bytes_received);
+
+            std::cout << "\n" ;
+
+            receive_count++;
+
+            total_received += bytes_received;
 
             continue;
             // continue 가 헷갈려서 남김 
             // continue 는 만약 이 조건을 만족할시 뒤에 나오는 명령어를 뛰어넘기고 반복문을 
             // 다시 실행하는 명령어임, 실제로는 나도 처음써봄 신기신기 
         }
-
+        std::cout << "[DEBUG] : 205 완료\n";
         // 클라이언트의 정상적인 송신 종료
         // *송신 : 데이터를 보냄 
         if (read_ec == asio::error::eof)
@@ -186,6 +213,24 @@ int main()
             // client 가 송신종료 요청을 보낼시 eof 값이 ec 에 저장되는것임 
             std::cout << "[INFO] 클라이언트 송신 종료 감지\n";
 
+            boost::system::error_code success_ec;
+
+            std::size_t bytes_sent = asio::write(
+                        connection,
+                        buf,
+                        success_ec
+            );
+
+            if(success_ec){
+                std::cout << "[INFO] 수신 완료 요청 보내기 실패 : "
+                          << success_ec.message() << "\n" ;
+
+                exit_code = 1;
+             }
+             else {
+                std::cout << "[INFO] 수신 완료 요청 보내기 성공 \n";
+             }
+            
             // 서버의 송신 방향 종료
             boost::system::error_code shutdown_ec;
 
@@ -204,6 +249,10 @@ int main()
             else
             {
                 std::cout << "[INFO] 서버 송신 종료 요청 성공\n";
+
+                std::cout << "[INFO] 수신 횟수 : "<< receive_count << "\n";
+
+                std::cout << "[INFO] 수신한 총 바이트 수 : " << total_received << "\n";
             }
         }
         // 연결 재설정 감지

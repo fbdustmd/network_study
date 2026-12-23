@@ -1,5 +1,6 @@
 #include <iostream>
 #include <boost/asio.hpp>
+#include <string>
 
 namespace asio = boost::asio;
 using tcp = asio::ip::tcp;
@@ -79,11 +80,48 @@ int main()
         return 1;
     }
 
+    tcp::endpoint local_endpoint =
+        client_socket.local_endpoint(ec);
+
+    if (ec)
+    {
+         std::cerr << "[ERROR] 클라이언트 주소 조회 실패: "
+                    << ec.message() << '\n';
+        return 1;
+    }
+
+    std::cout << "[INFO] 클라이언트 IP : "
+              << local_endpoint.address() << '\n';
+
+    std::cout << "[INFO] 클라이언트 Port : "
+              << local_endpoint.port() << '\n';
+
     std::cout << "[INFO] 서버 IP : "
               << remote_endpoint.address() << '\n';
 
     std::cout << "[INFO] 서버 Port : "
               << remote_endpoint.port() << '\n';
+
+    // ㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡ
+    std::string data(100, 'A');
+
+    auto buf = asio::buffer(data);
+
+    std::size_t bytes_sent = asio::write(
+        client_socket,
+        buf,
+        ec
+    );
+
+    if(ec) {
+        std::cout << "[ERROR] 데이터 송신 실패 : "<< ec.message() << std::endl;
+        
+        return 1;
+    }
+    else {
+         std::cout << "[INFO] 데이터 송신 성공" << std::endl;
+         std::cout << "[INFO] 송신한 데이터 크기 : " << bytes_sent <<std::endl;
+    }
 
     // --------------------------------------------------
     // 5. 클라이언트 송신 방향 종료
@@ -91,10 +129,17 @@ int main()
 
     boost::system::error_code shutdown_ec;
 
+    std::cout << "[INFO] Enter 키를 누르면 연결을 종료합니다."
+              << std::endl;
+
+    std::cin.get();
+    std::cout << "[DEBUG] : 136 완료\n";
+
     client_socket.shutdown(
         tcp::socket::shutdown_send,
         shutdown_ec
     );
+    std::cout << "[DEBUG] : 141 완료\n";
 
     if (shutdown_ec)
     {
@@ -107,7 +152,7 @@ int main()
     {
         std::cout << "[INFO] 클라이언트 송신 종료 요청 성공\n";
     }
-
+    std::cout << "[DEBUG] : 155 완료\n";
     // --------------------------------------------------
     // 6. 데이터 수신 및 서버 송신 종료 감지
     // --------------------------------------------------
@@ -118,6 +163,7 @@ int main()
 
     while (!shutdown_ec)
     {
+        std::cout << "[DEBUG] : 166 완료\n";
         std::size_t bytes_received =
             client_socket.read_some(
                 asio::buffer(receive_buffer),
@@ -125,8 +171,17 @@ int main()
             );
 
         // 정상적인 데이터 수신
+
         if (!read_ec)
         {
+             if (std::string(receive_buffer, bytes_received) == "Success")
+                {
+                    std::cout << "[INFO] 서버에서 A 100개 수신 완료\n";
+                    continue;
+                }
+
+             
+            
             std::cout << "[INFO] 받은 바이트 수 : "
                       << bytes_received << '\n';
 
