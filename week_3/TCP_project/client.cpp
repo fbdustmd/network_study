@@ -1,17 +1,28 @@
 #include <iostream>
 #include <boost/asio.hpp>
 #include <string>
+#include <boost/asio/ssl.hpp>
 
 namespace asio = boost::asio;
+namespace ssl = boost::asio::ssl;
+
 using tcp = asio::ip::tcp;
 
 int main()
 {
     // Boost.Asio 입출력 실행 환경 생성
     asio::io_context context;
+    ssl::context tls_context(ssl::context::tls_client);
 
     boost::system::error_code ec;
     int exit_code = 0;
+
+    tls_context.load_verify_file("client/root.crt");
+    tls_context.set_verify_mode(ssl::verify_peer);
+
+    tls_context.set_verify_callback(
+    ssl::host_name_verification("127.0.0.1")
+    );
 
     std::cout << "[INFO] 클라이언트 시작\n";
 
@@ -133,7 +144,6 @@ int main()
               << std::endl;
 
     std::cin.get();
-    std::cout << "[DEBUG] : 136 완료\n";
 
     client_socket.shutdown(
         tcp::socket::shutdown_send,
@@ -175,7 +185,7 @@ int main()
         if (!read_ec)
         {
              if (std::string(receive_buffer, bytes_received) == "Success")
-                {
+                { 
                     std::cout << "[INFO] 서버에서 A 100개 수신 완료\n";
                     continue;
                 }

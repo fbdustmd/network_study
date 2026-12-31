@@ -1,13 +1,24 @@
 #include <iostream>
 #include <boost/asio.hpp>
+#include <boost/asio/ssl.hpp>
 
 namespace asio = boost::asio;
+namespace ssl = boost::asio::ssl;
+
 using tcp = asio::ip::tcp;
 
 int main()
 {
     // Boost.Asio 입출력 실행 환경 생성
     asio::io_context context;
+    ssl::context tls_context(ssl::context::tls_server);
+
+    tls_context.use_certificate_chain_file("server/server.crt");
+    
+    tls_context.use_private_key_file(
+    "server/server.key",
+    ssl::context::pem
+    );
 
     boost::system::error_code ec;
     int exit_code = 0;
